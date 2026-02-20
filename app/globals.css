@@ -1,27 +1,92 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --font-size: 16px;
+  --text-h1: 56px;
+  --text-h2: 48px;
+  --text-h3: 40px;
+  --text-h4: 32px;
+  --text-base: 16px;
+  --text-sm: 14px;
+  --text-xs: 12px;
+  --text-2xs: 11px;
+  --text-md: 18px;
+  --text-lg: 24px;
+  --text-logo: 26px;
+
+  --background: rgba(20, 20, 20, 1);
+  --foreground: rgba(255, 255, 255, 1);
+  --card: rgba(20, 20, 20, 1);
+  --card-foreground: rgba(255, 255, 255, 1);
+  --popover: rgba(20, 20, 20, 1);
+  --popover-foreground: rgba(255, 255, 255, 1);
+  --primary: rgba(255, 0, 111, 1);
+  --primary-foreground: rgba(255, 255, 255, 1);
+  --secondary: rgba(38, 38, 38, 1);
+  --secondary-foreground: rgba(255, 255, 255, 1);
+  --muted: rgba(38, 38, 38, 1);
+  --muted-foreground: rgba(92, 92, 92, 1);
+  --accent: rgba(51, 92, 255, 1);
+  --accent-foreground: rgba(255, 255, 255, 1);
+  --destructive: rgba(233, 53, 68, 1);
+  --destructive-foreground: rgba(255, 255, 255, 1);
+  --border: rgba(38, 38, 38, 1);
+  --input: rgba(20, 20, 20, 1);
+  --input-background: rgba(20, 20, 20, 1);
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --ring: rgba(153, 160, 174, 0.16);
+  --elevation-sm: 0px 1px 2px 0px rgba(10, 13, 20, 0.03);
+  --radius: 8px;
+  --radius-card: 12px;
+  --radius-button: 6px;
+
+  --background-elevated: rgba(16, 16, 17, 1);
+  --background-subtle: rgba(23, 23, 23, 1);
+  --text-secondary: rgba(163, 163, 163, 1);
+  --text-tertiary: rgba(123, 123, 123, 1);
+  --text-quaternary: rgba(157, 157, 157, 1);
+  --success: rgba(29, 175, 97, 1);
+  --success-foreground: rgba(62, 224, 137, 1);
+  --warning: rgba(230, 168, 25, 1);
+  --warning-subtle: rgba(255, 210, 104, 1);
+  --accent-pink: rgba(255, 77, 169, 1);
+  --accent-pink-light: rgba(255, 230, 247, 1);
+  --accent-pink-mid: rgba(255, 153, 214, 1);
+  --accent-blue: rgba(53, 173, 233, 1);
+
+  --chart-gradient-start: rgba(207, 209, 211, 1);
+  --chart-gradient-end: rgba(228, 229, 231, 0);
+
+  --toggle-off: rgba(51, 51, 51, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: 'Inter', sans-serif;
+    font-size: var(--font-size);
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+/* Figma font class overrides */
+[class*="font-['Inter"] {
+  font-family: 'Inter', sans-serif !important;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+[class*="font-['DM_Mono"] {
+  font-family: 'DM Mono', monospace !important;
+}
+
+[class*="font-['Instrument_Serif"] {
+  font-family: 'Instrument Serif', serif !important;
 }

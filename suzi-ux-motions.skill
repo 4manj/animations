@@ -1,0 +1,846 @@
+---
+name: suzi-ux-motions
+description: "Suzi UX Motions — a comprehensive guide for building polished, animated interfaces with React and framer-motion. Covers page entrance choreography, staggered list animations, popup and modal transitions, filter cross-fades with height springs, live data animations (rolling numbers, chart morphs, donut reveals), and micro-interactions. Triggers on: animate, animation, transition, entrance, stagger, modal, popup, dropdown, filter, cross-fade, spring, motion, micro-interaction, reveal, morph, rolling, number, chart, donut, hover, feedback, expand, collapse."
+argument-hint: "[component type, animation description, file path, or sub-skill name]"
+---
+
+# Suzi UX Motions
+
+A comprehensive guide for building polished, spring-physics-driven UI animations in React with framer-motion. Every pattern is battle-tested, production-ready, and follows a readable storyboard-first approach.
+
+---
+
+## Skills
+
+| Skill | When to Use | Invoke |
+| --- | --- | --- |
+| Page Choreography | Orchestrating full-page entrance sequences with cascading sections | `/suzi-ux-motions page` |
+| List Stagger | Staggering card, row, or list item entrances | `/suzi-ux-motions list` |
+| Popups & Modals | Animating modals, dropdowns, popovers with layered entrance | `/suzi-ux-motions popup` |
+| Filter Transitions | Smooth tab/filter switches with height springs and cross-fades | `/suzi-ux-motions filter` |
+| Live Data Motion | Rolling numbers, chart morphs, donut reveals, real-time updates | `/suzi-ux-motions data` |
+| Hover & Micro | Button feedback, chevron rotations, micro-interactions | `/suzi-ux-motions hover` |
+
+## Design Principles
+
+1. **Storyboard-first** — Every animated file starts with an ASCII timeline comment showing the full sequence at a glance
+2. **Spring-first** — Prefer spring physics over duration-based easing for natural, interruptible motion
+3. **Named constants** — Every timing value, offset, and spring config is a named constant at the top of the file
+4. **Stage-driven** — A single integer state drives complex multi-section sequences; no scattered boolean flags
+5. **Data-driven** — Repeated elements use arrays and `.map()` with index-based delays, not copy-pasted blocks
+6. **Measure, don't guess** — Use `ResizeObserver` for dynamic heights, `ref` callbacks for element measurements; never hardcode pixel heights
+
+## Sub-Skill Routing
+
+When the user invokes `/suzi-ux-motions`:
+
+1. **With `page` argument or page-load context** → Use Page Choreography
+2. **With `list` / `stagger` / `cards` argument** → Use List Stagger
+3. **With `popup` / `modal` / `dropdown` argument** → Use Popups & Modals
+4. **With `filter` / `tab` / `switch` argument** → Use Filter Transitions
+5. **With `data` / `number` / `chart` / `donut` argument** → Use Live Data Motion
+6. **With `hover` / `micro` / `button` argument** → Use Hover & Micro
+7. **With a file path** → Read the file, detect which pattern it needs, and apply the appropriate sub-skill
+8. **With a plain-English description** → Detect the best-matching sub-skill and apply it
+9. **Ambiguous** → Ask which sub-skill to use
+
+---
+
+# Page Choreography
+
+Orchestrate full-page entrance sequences where multiple sections cascade in with spring physics, driven by a single `stage` state.
+
+## When to Use
+
+- A page loads and multiple sections should animate in sequentially
+- Route transitions where content needs a coordinated entrance
+- Any multi-section layout that should feel "alive" on mount
+- Dashboard layouts with charts, widgets, and data sections
+
+## The Pattern
+
+### 1. ASCII Storyboard Comment
+
+Every choreographed page starts with this at the top of the file:
+
+```tsx
+/* ─────────────────────────────────────────────────────────
+ * PAGE CONTENT STORYBOARD
+ *
+ * Static shell (nav, sidebar) never re-animates.
+ * Only page content cascades in on navigation / refresh.
+ *
+ *    0ms   blank — page content not yet visible
+ *  100ms   header fades in + slides down
+ *  350ms   main chart fades in from left
+ *  500ms   sidebar widget fades in from right
+ *  750ms   content section slides up
+ * 1000ms   cards stagger in (150ms each)
+ * ───────────────────────────────────────────────────────── */
+```
+
+Rules:
+- Times are absolute from page mount, right-aligned
+- Each line describes what happens and the motion direction
+- Keep it scannable — anyone should understand the sequence without reading code
+
+### 2. TIMING Object
+
+```tsx
+const TIMING = {
+  header:   100,   // ms — first element to appear
+  chart:    350,   // ms — main content area
+  sidebar:  500,   // ms — secondary content
+  content:  750,   // ms — below-fold section
+  cards:    1000,  // ms — children stagger start
+};
+```
+
+Rules:
+- One entry per animated section
+- Values in milliseconds
+- Comments describe what appears
+- Gaps of 100-250ms between sections create the perception of sequence
+
+### 3. Section Config Objects
+
+Each section gets its own config with offset direction and spring:
+
+```tsx
+const HEADER = {
+  offsetY: -12,    // slides DOWN into place (negative = from above)
+  spring: { type: "spring" as const, stiffness: 350, damping: 28 },
+};
+
+const CHART = {
+  offsetX: -24,    // slides in from LEFT
+  spring: { type: "spring" as const, stiffness: 300, damping: 30 },
+};
+
+const SIDEBAR = {
+  offsetX: 24,     // slides in from RIGHT
+  spring: { type: "spring" as const, stiffness: 300, damping: 30 },
+};
+
+const CONTENT = {
+  offsetY: 16,     // slides UP into place
+  spring: { type: "spring" as const, stiffness: 350, damping: 28 },
+};
+```
+
+Direction guidelines:
+- Top content: slides DOWN (`offsetY: -12`)
+- Left content: slides from LEFT (`offsetX: -24`)
+- Right content: slides from RIGHT (`offsetX: 24`)
+- Below-fold content: slides UP (`offsetY: 16`)
+- Use 8-24px offsets — subtle enough to not distract, visible enough to perceive
+
+### 4. Stage State + Timer Cascade
+
+```tsx
+const [stage, setStage] = useState(0);
+
+useEffect(() => {
+  const timers: NodeJS.Timeout[] = [];
+
+  timers.push(setTimeout(() => setStage(1), TIMING.header));
+  timers.push(setTimeout(() => setStage(2), TIMING.chart));
+  timers.push(setTimeout(() => setStage(3), TIMING.sidebar));
+  timers.push(setTimeout(() => setStage(4), TIMING.content));
+  timers.push(setTimeout(() => setStage(5), TIMING.cards));
+
+  return () => timers.forEach(clearTimeout);
+}, []);
+```
+
+Rules:
+- Single `stage` integer drives everything
+- All timers created in one `useEffect`
+- Always clean up on unmount
+
+### 5. JSX Pattern
+
+```tsx
+<motion.div
+  initial={{ opacity: 0, y: HEADER.offsetY }}
+  animate={{
+    opacity: stage >= 1 ? 1 : 0,
+    y:       stage >= 1 ? 0 : HEADER.offsetY,
+  }}
+  transition={HEADER.spring}
+>
+  <HeaderComponent />
+</motion.div>
+```
+
+Key pattern: `stage >= N` (not `stage === N`) — once a section appears, it stays visible.
+
+### 6. Passing Stage to Children
+
+```tsx
+<ChildSection loadStage={stage >= 5 ? 1 : 0} />
+```
+
+## Timing Guidelines
+
+| Gap | Feel | Use for |
+| --- | --- | --- |
+| 50-100ms | Snappy, almost simultaneous | Related elements |
+| 150-250ms | Rhythmic cascade | Sequential sections |
+| 300-500ms | Dramatic reveal | Hero elements |
+
+## Spring Presets for Page Sections
+
+| Use case | Config | Feel |
+| --- | --- | --- |
+| Header/top content | `stiffness: 350, damping: 28` | Crisp, settles fast |
+| Side panels | `stiffness: 300, damping: 30` | Smooth, slightly softer |
+| Below-fold content | `stiffness: 350, damping: 28` | Crisp, no over-travel |
+| Floating elements | `duration: 0.4, ease: [0.16, 1, 0.3, 1]` | Smooth ease (no spring) |
+
+## Quick Checklist
+
+- [ ] ASCII storyboard comment at top?
+- [ ] TIMING object with named delays?
+- [ ] Config objects for each section?
+- [ ] Single `stage` state driving all sections?
+- [ ] `stage >= N` pattern (not `===`)?
+- [ ] Timer cleanup on unmount?
+- [ ] Children receive stage as prop?
+
+---
+
+# List Stagger
+
+Animate lists, card grids, and row collections with staggered spring entrances.
+
+## When to Use
+
+- Card grids or lists that should cascade in on mount
+- Token/asset rows appearing in a dropdown or panel
+- Protocol cards, product cards, or any repeated UI element
+- Sections within a dropdown or panel that enter sequentially
+
+## The Pattern
+
+### Config Object
+
+```tsx
+const CARDS = {
+  stagger: 0.18,         // seconds between each item
+  offsetY: 24,           // px each item slides up from
+  spring: { type: "spring" as const, stiffness: 280, damping: 26 },
+};
+```
+
+### Direct Index-Based Stagger
+
+```tsx
+{items.map((item, i) => (
+  <motion.div
+    key={item.id}
+    initial={{ opacity: 0, y: CARDS.offsetY }}
+    animate={{
+      opacity: isVisible ? 1 : 0,
+      y:       isVisible ? 0 : CARDS.offsetY,
+    }}
+    transition={{ ...CARDS.spring, delay: i * CARDS.stagger }}
+  >
+    <ItemComponent item={item} />
+  </motion.div>
+))}
+```
+
+### StaggerItem Wrapper (reusable)
+
+```tsx
+function StaggerItem({ index, children }: { index: number; children: React.ReactNode }) {
+  return (
+    <motion.div
+      className="w-full"
+      initial={{ opacity: 0, y: OPEN.offsetY }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...OPEN.spring, delay: index * OPEN.stagger }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+```
+
+## Stagger Timing Guidelines
+
+| Stagger | Items | Feel | Use for |
+| --- | --- | --- | --- |
+| 0.03-0.04s | Dense lists (10+) | Rapid waterfall | Token rows, table rows |
+| 0.06s | Medium lists (4-8) | Rhythmic cascade | Dropdown sections, option cards |
+| 0.12-0.18s | Hero cards (2-5) | Dramatic entrance | Protocol cards, feature cards |
+
+## Offset Guidelines
+
+| Offset | Feel | Use for |
+| --- | --- | --- |
+| 6-8px | Subtle shift | Tight lists, small items |
+| 12-16px | Moderate movement | Option cards, medium items |
+| 20-24px | Bold entrance | Hero cards, large sections |
+
+## Anti-Patterns
+
+- **Don't use framer-motion's `staggerChildren`** with `AnimatePresence` — it doesn't work reliably. Use manual `delay: i * stagger`.
+- **Don't stagger more than ~10 items** — use shorter stagger (0.03s) or batch the rest.
+- **Don't combine `layout` prop with stagger delays** — causes jitter.
+
+---
+
+# Popups & Modals
+
+Animate modals, dropdowns, and popovers with layered entrance sequences: backdrop → panel → inner content.
+
+## When to Use
+
+- Centered modal dialogs
+- Dropdown menus attached to a trigger button
+- Popovers and tooltips with rich content
+
+## Modal Pattern (Centered Overlay)
+
+### Storyboard
+
+```tsx
+/* ─────────────────────────────────────────────────────────
+ * ANIMATION STORYBOARD — Modal
+ *
+ *    0ms   backdrop fades in (blur + dim)
+ *    0ms   panel scales 0.95 → 1.0, fades in
+ *   80ms   title + close button appear
+ *  120ms   option cards stagger in (60ms apart)
+ *  360ms   all content visible, idle
+ *
+ * Exit:
+ *    0ms   panel scales down + fades out
+ *    0ms   backdrop fades out
+ * ───────────────────────────────────────────────────────── */
+```
+
+### Config Objects
+
+```tsx
+const BACKDROP = {
+  fadeIn:  0.25,
+  fadeOut: 0.2,
+};
+
+const PANEL = {
+  spring: { type: "spring" as const, visualDuration: 0.35, bounce: 0.18 },
+  scale:  0.95,
+};
+
+const CARDS = {
+  stagger:      0.06,
+  offsetY:      12,
+  spring: { type: "spring" as const, visualDuration: 0.3, bounce: 0.15 },
+  initialDelay: 0.08,
+};
+```
+
+### Structure
+
+```tsx
+<AnimatePresence>
+  {isOpen && (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+      {/* Layer 1: Backdrop */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: BACKDROP.fadeIn }}
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={onClose}
+      />
+
+      {/* Layer 2: Panel */}
+      <motion.div
+        initial={{ opacity: 0, scale: PANEL.scale }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: PANEL.scale }}
+        transition={PANEL.spring}
+        className="relative z-10 w-[420px] rounded-2xl"
+      >
+        {/* Layer 3: Content with stagger */}
+        {options.map((option, i) => (
+          <motion.div
+            key={option.id}
+            initial={{ opacity: 0, y: CARDS.offsetY }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              ...CARDS.spring,
+              delay: CARDS.initialDelay + i * CARDS.stagger,
+            }}
+          >
+            <OptionCard {...option} />
+          </motion.div>
+        ))}
+      </motion.div>
+    </div>
+  )}
+</AnimatePresence>
+```
+
+### Close Behaviors (always implement all three)
+
+```tsx
+// 1. Backdrop click
+<motion.div onClick={onClose} ... />
+
+// 2. Escape key
+useEffect(() => {
+  if (!isOpen) return;
+  const handleKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+  document.addEventListener("keydown", handleKey);
+  return () => document.removeEventListener("keydown", handleKey);
+}, [isOpen, onClose]);
+
+// 3. Close button
+<button onClick={onClose}>✕</button>
+```
+
+## Dropdown Pattern (Positioned)
+
+```tsx
+const OPEN = {
+  stagger: 0.06,
+  offsetY: 8,
+  spring: { type: "spring" as const, stiffness: 400, damping: 30 },
+};
+
+<AnimatePresence mode="wait">
+  {isOpen && (
+    <motion.div
+      initial={{ opacity: 0, y: -8, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -8, scale: 0.97 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className="absolute top-full right-0 mt-2 z-[60]"
+    >
+      <StaggerItem index={0}><AccountSection /></StaggerItem>
+      <StaggerItem index={1}><HoldingsSection /></StaggerItem>
+      <StaggerItem index={2}><ContentSection /></StaggerItem>
+    </motion.div>
+  )}
+</AnimatePresence>
+```
+
+Key differences from modal: no backdrop, positioned absolutely, smaller scale (0.97), duration-based ease instead of spring for the container.
+
+---
+
+# Filter Transitions
+
+Animate content swaps when users switch tabs, filters, or categories — with smooth height springs and cross-fading content.
+
+## When to Use
+
+- Tab switching where content changes and the container resizes
+- Filter tags that change a list
+- Any content swap where the new content has a different height
+
+## Critical Anti-Pattern
+
+**NEVER use framer-motion's `layout` prop on both parent AND children.** This is the #1 cause of jittery filter animations.
+
+```tsx
+// ❌ BAD — causes conflicting layout recalculations
+<motion.div layout>
+  <AnimatePresence>
+    {items.map(item => (
+      <motion.div layout key={item.id}>...</motion.div>
+    ))}
+  </AnimatePresence>
+</motion.div>
+
+// ✅ GOOD — measured height + cross-fade
+<AnimatedHeight spring={FILTER.height}>
+  <AnimatePresence mode="wait">
+    <motion.div key={activeFilter}>
+      {filteredItems.map(...)}
+    </motion.div>
+  </AnimatePresence>
+</AnimatedHeight>
+```
+
+## Config Objects
+
+```tsx
+const FILTER = {
+  crossFade: 0.12,    // seconds for list fade out/in
+  stagger:   0.04,    // seconds between each row entering
+  offsetY:   6,       // px each row slides up from
+  spring: { type: "spring" as const, visualDuration: 0.3, bounce: 0.15 },
+  height: { type: "spring" as const, visualDuration: 0.35, bounce: 0.12 },
+};
+```
+
+## AnimatedHeight Component (reusable utility)
+
+```tsx
+function AnimatedHeight({
+  children,
+  spring,
+}: {
+  children: React.ReactNode;
+  spring: Record<string, unknown>;
+}) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | "auto">("auto");
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const h = entry.borderBoxSize?.[0]?.blockSize
+        ?? entry.contentRect.height;
+      setHeight(h);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <motion.div
+      animate={{ height }}
+      transition={spring}
+      style={{ overflow: "hidden" }}
+    >
+      <div ref={innerRef}>{children}</div>
+    </motion.div>
+  );
+}
+```
+
+Why this works: `ResizeObserver` detects actual content height changes, `motion.div` spring-animates the container, no `layout` prop needed.
+
+## Cross-Fade with Keyed Wrapper
+
+```tsx
+<AnimatedHeight spring={FILTER.height}>
+  <AnimatePresence mode="wait" initial={false}>
+    <motion.div
+      key={activeFilter}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: FILTER.crossFade }}
+    >
+      {filteredItems.map((item, i) => (
+        <motion.div
+          key={item.id}
+          initial={{ opacity: 0, y: FILTER.offsetY }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...FILTER.spring, delay: i * FILTER.stagger }}
+        >
+          <ItemRow item={item} />
+        </motion.div>
+      ))}
+    </motion.div>
+  </AnimatePresence>
+</AnimatedHeight>
+```
+
+## Spring Guidelines
+
+| What | Spring | Why |
+| --- | --- | --- |
+| Container height | `visualDuration: 0.35, bounce: 0.12` | Gentle, no jarring jumps |
+| Content cross-fade | `duration: 0.12` (not spring) | Fast, clean swap |
+| Row stagger | `visualDuration: 0.3, bounce: 0.15` | Subtle spring entrance |
+| Expand/collapse | `stiffness: 350, damping: 32` | Firm, minimal bounce |
+
+---
+
+# Live Data Motion
+
+Animate real-time changing values: rolling numbers, SVG chart morphs, donut reveals, and live data feeds.
+
+## When to Use
+
+- Displaying prices, balances, or counts that update in real time
+- Charts that morph when data changes or time ranges switch
+- Donut/pie charts that reveal on mount and update live
+
+## Rolling Number Digits (Slot Machine)
+
+### Concept
+
+Each digit is a vertical strip of 0-9 inside `overflow:hidden`. `translateY` scrolls to the target digit. Two phases: dramatic mount reveal, then subtle live updates.
+
+### Config
+
+```tsx
+const MOUNT_DURATION = 600;           // ms — first appearance
+const MOUNT_STAGGER_BUDGET = 200;     // ms — spread across all digits
+const MOUNT_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
+
+const UPDATE_DURATION = 150;          // ms — live value changes
+const UPDATE_EASING = "cubic-bezier(0.33, 1, 0.68, 1)";
+```
+
+### Architecture
+
+```
+AnimatedNumber (formatter + phase manager)
+  └── RollingDigit × N (one per digit character)
+       └── digit strip [0,1,2,3,4,5,6,7,8,9]
+           └── translateY(-N * 10%) to show digit N
+```
+
+### Phase Management
+
+```tsx
+const [phase, setPhase] = useState<"idle" | "rolling" | "live">("idle");
+
+// Trigger mount roll after delay
+useEffect(() => {
+  const timer = setTimeout(() => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => setPhase("rolling"));
+    });
+  }, Math.max(50, delay));
+  return () => clearTimeout(timer);
+}, [delay]);
+
+// Switch to live mode after mount completes
+useEffect(() => {
+  if (phase === "rolling") {
+    const timer = setTimeout(
+      () => setPhase("live"),
+      MOUNT_DURATION + MOUNT_STAGGER_BUDGET + 50
+    );
+    return () => clearTimeout(timer);
+  }
+}, [phase]);
+```
+
+### Critical Details
+
+- `Math.ceil()` on measured height prevents sub-pixel bleeding between digits
+- Percentage-based `translateY(-N * 10%)` instead of pixel-based for precision
+- `willChange: "transform"` for GPU acceleration
+- `fontVariantNumeric: "tabular-nums"` on the parent for consistent digit widths
+
+### Staggering Multiple Instances
+
+```tsx
+<AnimatedNumber value={2896.04} prefix="$" delay={100} />
+<AnimatedNumber value={10.12}   prefix="$" delay={300} />
+<AnimatedNumber value={14.00}   prefix="$" delay={420} />
+```
+
+## SVG Donut Reveal
+
+Colored segments positioned statically. A white SVG mask circle animates `stroke-dasharray` from 0 to full circumference, creating a sweep reveal.
+
+```tsx
+const maskDash = revealed
+  ? `${circumference} 0`
+  : `0 ${circumference}`;
+
+// Mask: bouncy spring curve (1.3s)
+style={{ transition: "stroke-dasharray 1.3s cubic-bezier(0.34, 1.3, 0.64, 1)" }}
+
+// Segments: smooth update (0.6s)
+style={{ transition: "stroke-dasharray 0.6s ease, stroke-dashoffset 0.6s ease" }}
+```
+
+## SVG Chart Morphing
+
+```tsx
+<motion.polyline
+  animate={{ points: currentPoints }}
+  transition={{ duration: 0.6, ease: [0.33, 1, 0.68, 1] }}
+/>
+```
+
+## Live Fluctuation Pattern
+
+```tsx
+useEffect(() => {
+  const tick = () => {
+    setValue(prev => {
+      const delta = (Math.random() - 0.45) * 120;
+      return Math.round((prev + delta) * 100) / 100;
+    });
+    timer = setTimeout(tick, 2000 + Math.random() * 2000);
+  };
+  let timer = setTimeout(tick, 3500); // initial delay
+  return () => clearTimeout(timer);
+}, []);
+```
+
+Guidelines: 3-5s initial delay (let mount finish), 2-4s random interval, small deltas, slight negative bias for realism.
+
+## Mount vs Update
+
+| Phase | Duration | Easing | Purpose |
+| --- | --- | --- | --- |
+| Mount | 600ms+ | `cubic-bezier(0.16, 1, 0.3, 1)` | Dramatic reveal |
+| Update | 150ms | `cubic-bezier(0.33, 1, 0.68, 1)` | Subtle, non-distracting |
+| Donut reveal | 1300ms | `cubic-bezier(0.34, 1.3, 0.64, 1)` | Bouncy sweep |
+| Segment update | 600ms | `cubic-bezier(0.33, 1, 0.68, 1)` | Smooth resize |
+
+---
+
+# Hover & Micro-Interactions
+
+Small, fast animations that provide feedback: button hovers, click responses, chevron rotations, tooltips.
+
+## Core Principle
+
+**Use CSS transitions for simple state changes, framer-motion only when needed.** Micro-interactions should be under 200ms.
+
+## Button Feedback
+
+### Scale + Brightness (Primary)
+
+```tsx
+<button className="
+  transition-all duration-200
+  hover:scale-[1.03] hover:brightness-110
+  hover:shadow-[0_0_20px_rgba(255,77,169,0.4)]
+  active:scale-[0.97]
+">
+```
+
+### Ghost Button (Secondary)
+
+```tsx
+<button className="relative transition-colors hover:bg-[rgba(255,255,255,0.06)] group">
+  <span className="group-hover:text-accent-pink transition-colors duration-200">
+    Claim Fees
+  </span>
+  <div className="absolute border border-accent-pink/30 inset-0 rounded-xl
+    group-hover:border-accent-pink/50 transition-colors duration-200" />
+</button>
+```
+
+### Subtle Button (Tertiary)
+
+```tsx
+<button className="bg-background-elevated hover:bg-background-subtle transition-colors">
+```
+
+## Chevron Rotation
+
+Use framer-motion spring for physical feel:
+
+```tsx
+<motion.div
+  animate={{ rotate: isExpanded ? 180 : 0 }}
+  transition={{ type: "spring", stiffness: 400, damping: 25 }}
+>
+  <ChevronDownIcon />
+</motion.div>
+```
+
+## Tooltip Entrance
+
+```tsx
+<AnimatePresence>
+  {isHovered && (
+    <motion.div
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 4 }}
+      transition={{ duration: 0.15 }}
+    >
+      <TooltipContent />
+    </motion.div>
+  )}
+</AnimatePresence>
+```
+
+Small offset (4px), fast duration (150ms), no spring.
+
+## Copy/Success States
+
+```tsx
+const [copied, setCopied] = useState(false);
+
+function handleCopy() {
+  navigator.clipboard.writeText(address);
+  setCopied(true);
+  setTimeout(() => setCopied(false), 1500);
+}
+
+<span>{copied ? "copied!" : "copy address"}</span>
+```
+
+## CSS vs Framer-Motion Decision
+
+| Interaction | Tool | Why |
+| --- | --- | --- |
+| Hover color change | CSS `transition-colors` | Simple state |
+| Hover scale | CSS `hover:scale-[1.03]` | Simple transform |
+| Active press | CSS `active:scale-[0.97]` | Instant feedback |
+| Chevron rotation | Framer-motion spring | Needs overshoot |
+| Tooltip appear | Framer-motion | Needs `AnimatePresence` for exit |
+| Chart crosshair | CSS transition + throttled JS | Performance-sensitive |
+
+## Anti-Patterns
+
+- Don't use framer-motion for simple hover states
+- Don't animate on every mouse move — throttle to 30fps
+- Don't use spring for tooltips — overshoot feels broken
+- Don't make micro-interactions longer than 200ms
+- Don't add `transition-all` when only `transition-colors` is needed
+
+---
+
+# Spring Library Reference
+
+## Spring Presets (stiffness/damping)
+
+| Name | Stiffness | Damping | Use for |
+| --- | --- | --- | --- |
+| snappy | 400 | 30 | Dropdown sections, panel items |
+| smooth | 300 | 30 | Side panels, chart entrances |
+| bouncy | 280 | 26 | Hero cards, protocol cards |
+| stiff | 350 | 28 | Headers, top/bottom content |
+| expand | 350 | 32 | Expand/collapse, accordion |
+| chevron | 400 | 25 | Chevron rotation, icon transforms |
+
+## Modern Spring Presets (visualDuration/bounce)
+
+| Name | visualDuration | bounce | Use for |
+| --- | --- | --- | --- |
+| popup | 0.35 | 0.18 | Modal panels |
+| filter | 0.3 | 0.15 | Filter content stagger |
+| height | 0.35 | 0.12 | Container height changes |
+
+## Easing Curves
+
+| Name | Value | Use for |
+| --- | --- | --- |
+| easeOutExpo | `[0.16, 1, 0.3, 1]` | FAB entrance, dropdown container |
+| easeOutCubic | `[0.33, 1, 0.68, 1]` | Chart morphs, digit updates |
+| bouncyReveal | `[0.34, 1.3, 0.64, 1]` | SVG mask reveals, donut sweep |
+
+## Stagger Presets
+
+| Name | Value | Use for |
+| --- | --- | --- |
+| tight | 0.04s | Dense lists (10+ items) |
+| normal | 0.06s | Medium lists (4-8 items) |
+| relaxed | 0.18s | Hero cards (2-5 items) |
+
+## Duration Presets
+
+| Name | Value | Use for |
+| --- | --- | --- |
+| crossFade | 120ms | Filter content swap |
+| backdropFade | 250ms | Modal backdrop |
+| dropdownOpen | 200ms | Dropdown container |
+| digitMount | 600ms | Rolling digit first appearance |
+| digitUpdate | 150ms | Rolling digit value change |
+| donutReveal | 1300ms | SVG donut mask sweep |
+| chartMorph | 600ms | SVG polyline animation |
